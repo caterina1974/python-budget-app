@@ -124,6 +124,75 @@ def create_parser() -> argparse.ArgumentParser:
         help="태그 검색",
     )
 
+    update_parser = subparsers.add_parser(
+        "update",
+        help="거래 수정",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    update_parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="거래 수정 사용 방법",
+    )
+
+    update_parser.add_argument(
+        "-id", "--id",
+        required=True,
+        help="수정할 거래 ID",
+    )
+
+    update_parser.add_argument(
+        "-date", "--date",
+        help="수정할 날짜",
+    )
+
+    update_parser.add_argument(
+        "-type", "--type",
+        help="수정할 거래 타입",
+    )
+
+    update_parser.add_argument(
+        "-category", "--category",
+        help="수정할 카테고리",
+    )
+
+    update_parser.add_argument(
+        "-amount", "--amount",
+        help="수정할 금액",
+    )
+
+    update_parser.add_argument(
+        "-memo", "--memo",
+        help="수정할 메모",
+    )
+
+    update_parser.add_argument(
+        "-tags", "--tags",
+        help="수정할 태그 (쉼표 구분)",
+    )
+
+    delete_parser = subparsers.add_parser(
+        "delete",
+        help="거래 삭제",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    delete_parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="거래 삭제 사용 방법",
+    )
+
+    delete_parser.add_argument(
+        "-id", "--id",
+        required=True,
+        help="삭제할 거래 ID",
+    )
+
+
     return parser
 
 
@@ -212,6 +281,35 @@ def main(argv: list[str] | None = None) -> int:
             stream.close()
 
         return 0
+
+    if args.command == "update":
+        transaction = service.update_transaction(
+            transaction_id=args.id,
+            date=args.date,
+            type=args.type,
+            category=args.category,
+            amount=args.amount,
+            memo=args.memo,
+            tags=args.tags,
+        )
+
+        print(
+            f"[수정 완료] id={transaction.id}"
+        )
+
+        print_transactions([transaction])
+
+        return 0
+
+    if args.command == "delete":
+        service.delete_transaction(args.id)
+
+        print(
+            f"[삭제 완료] id={args.id}"
+        )
+
+        return 0
+
 
     raise ValidationError(
         "지원하지 않는 명령어입니다."

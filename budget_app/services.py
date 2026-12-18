@@ -4,6 +4,10 @@
 from pathlib import Path
 from itertools import islice
 from collections.abc import Iterator
+"""가계부 서비스 계층."""
+
+from dataclasses import replace
+from .validators import ValidationError, validate_id
 
 from .models import Transaction, generate_id
 from .repository import (
@@ -158,3 +162,102 @@ class BudgetService:
 
         finally:
             stream.close()
+
+
+    def update_transaction(
+        self,
+        transaction_id: str,
+        date: str | None = None,
+        type: str | None = None,
+        category: str | None = None,
+        amount: str | int | None = None,
+        memo: str | None = None,
+        tags: str | list[str] | None = None,
+    ) -> Transaction:
+        """지정한 거래의 일부 또는 전체 항목을 수정한다."""
+
+        transaction_id = validate_id(
+            transaction_id
+        )
+
+        current = self.repository.get(
+            transaction_id
+        )
+
+        if current is None:
+            raise ValidationError(
+                f"존재하지 않는 거래 ID: {transaction_id}"
+            )
+
+        if all(
+            value is None
+            for value in (
+                date, type, category,
+                amount, memo, tags,
+            )
+        ):
+            raise ValidationError(
+                "수정할 항목을 하나 이상 입력하세요."
+            )
+
+        updated = replace(
+            current,
+            date=(
+                validate_date(date)
+                if date is not None
+                else current.date
+            ),
+            type=(
+                validate_type(type)
+                if type is not None
+                else current.type
+            ),
+            category=(
+                validate_category(
+                    category,
+                    self.list_categories(),
+                )
+                if category is not None
+                else current.category
+            ),
+            amount=(
+                validate_amount(amount)
+                if amount is not None
+                else current.amount
+            ),
+            memo=(
+                memo.strip()
+                if memo is not None
+                else current.memo
+            ),
+            tags=(
+                normalize_tags(tags)
+                if tags is not None
+                else current.tags
+            ),
+        )
+
+        if not self.repository.update(updated):
+            raise ValidationError(
+                "수정할 거래를 찾을 수 없습니다."
+            )
+
+        return updated
+
+    def delete_transaction(
+        self,
+        transaction_id: str,
+    ) -> None:
+        """거래 ID를 기준으로 데이터를 삭제한다."""
+
+        transaction_id = validate_id(
+            transaction_id
+        )
+
+        if not self.repository.delete(
+            transaction_id
+        ):
+            raise ValidationError(
+                f"존재하지 않는 거래 ID: {transaction_id}"
+            )
+
