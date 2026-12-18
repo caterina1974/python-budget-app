@@ -1,0 +1,156 @@
+
+"""가계부 명령줄 인터페이스."""
+
+import argparse
+import sys
+
+from pathlib import Path
+
+from .decorators import command_handler
+from .formatters import print_transactions
+from .services import BudgetService
+from .validators import ValidationError
+
+
+class BudgetArgumentParser(argparse.ArgumentParser):
+    """명령어 입력 오류를 일관되게 처리한다."""
+
+    def error(self, message: str) -> None:
+        raise ValidationError(message)
+
+
+def create_parser() -> argparse.ArgumentParser:
+    """명령어와 옵션을 정의한다."""
+
+    parser = BudgetArgumentParser(
+        prog="python -m budget_app",
+        description="나만의 용돈 기입장 프로그램",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="사용 방법 출력",
+    )
+
+    parser.add_argument(
+        "-data-dir", "--data-dir",
+        default="data",
+        help="데이터 저장 폴더",
+    )
+
+    subparsers = parser.add_subparsers(
+        dest="command",
+        required=True,
+    )
+
+    add_parser = subparsers.add_parser(
+        "add",
+        help="거래 추가",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    add_parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="거래 추가 사용 방법",
+    )
+
+    list_parser = subparsers.add_parser(
+        "list",
+        help="거래 목록 조회",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    list_parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="목록 조회 사용 방법",
+    )
+
+    list_parser.add_argument(
+        "-limit", "--limit",
+        type=int,
+        default=10,
+        help="조회할 거래 개수 (기본값: 10)",
+    )
+
+    return parser
+
+
+def handle_add(service: BudgetService) -> int:
+    """대화형으로 거래 정보를 입력받는다."""
+
+    print("=== 거래 추가 ===")
+
+    date = input("날짜(YYYY-MM-DD): ")
+    type = input("타입(income/expense): ")
+
+    print(
+        "등록된 카테고리:",
+        ", ".join(service.list_categories()),
+    )
+
+    category = input("카테고리: ")
+    amount = input("금액(양수): ")
+    memo = input("메모(선택): ")
+    tags = input("태그(쉼표 구분, 선택): ")
+
+    transaction = service.add_transaction(
+        date=date,
+        type=type,
+        category=category,
+        amount=amount,
+        memo=memo,
+        tags=tags,
+    )
+
+    print(f"[저장 완료] id={transaction.id}")
+
+    return 0
+
+
+@command_handler
+def main(argv: list[str] | None = None) -> int:
+    """명령어를 실행한다."""
+
+    parser = create_parser()
+
+    if argv is None:
+        argv = sys.argv[1:]
+
+    if not argv:
+        parser.print_help()
+        return 0
+
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as error:
+        return int(error.code or 0)
+
+    service = BudgetService(
+        Path(args.data_dir)
+    )
+
+    if args.command == "add":
+        return handle_add(service)
+
+    if args.command == "list":
+        stream = service.list_transactions(
+            args.limit
+        )
+
+        try:
+            print_transactions(stream)
+        finally:
+            stream.close()
+
+        return 0
+
+    raise ValidationError(
+        "지원하지 않는 명령어입니다."
+    )
