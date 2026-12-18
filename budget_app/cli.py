@@ -79,6 +79,51 @@ def create_parser() -> argparse.ArgumentParser:
         help="조회할 거래 개수 (기본값: 10)",
     )
 
+    search_parser = subparsers.add_parser(
+        "search",
+        help="조건별 거래 검색",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    search_parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="검색 사용 방법",
+    )
+
+    search_parser.add_argument(
+        "-from", "--from",
+        dest="start",
+        help="검색 시작일 (YYYY-MM-DD)",
+    )
+
+    search_parser.add_argument(
+        "-to", "--to",
+        dest="end",
+        help="검색 종료일 (YYYY-MM-DD)",
+    )
+
+    search_parser.add_argument(
+        "-category", "--category",
+        help="카테고리 검색",
+    )
+
+    search_parser.add_argument(
+        "-type", "--type",
+        help="거래 타입 (income/expense)",
+    )
+
+    search_parser.add_argument(
+        "-q", "--q",
+        help="메모 키워드 검색",
+    )
+
+    search_parser.add_argument(
+        "-tag", "--tag",
+        help="태그 검색",
+    )
+
     return parser
 
 
@@ -142,6 +187,23 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "list":
         stream = service.list_transactions(
             args.limit
+        )
+
+        try:
+            print_transactions(stream)
+        finally:
+            stream.close()
+
+        return 0
+
+    if args.command == "search":
+        stream = service.search_transactions(
+            start=args.start,
+            end=args.end,
+            category=args.category,
+            type=args.type,
+            q=args.q,
+            tag=args.tag,
         )
 
         try:

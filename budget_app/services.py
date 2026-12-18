@@ -17,6 +17,7 @@ from .validators import (
     validate_amount,
     validate_category,
     validate_positive_int,
+    validate_date_range,
     normalize_tags,
 )
 
@@ -83,7 +84,7 @@ class BudgetService:
         self,
         limit: int = 10,
     ) -> Iterator[Transaction]:
-        """최신순으로 지정된 개수만큼 거래를 반환한다."""
+        """최신순으로 지정된 개수만큼 반환한다."""
 
         limit = validate_positive_int(
             limit,
@@ -94,5 +95,66 @@ class BudgetService:
 
         try:
             yield from islice(stream, limit)
+        finally:
+            stream.close()
+
+    def search_transactions(
+        self,
+        start: str | None = None,
+        end: str | None = None,
+        category: str | None = None,
+        type: str | None = None,
+        q: str | None = None,
+        tag: str | None = None,
+    ) -> Iterator[Transaction]:
+        """조건에 맞는 거래를 스트리밍 방식으로 검색한다."""
+
+        start, end = validate_date_range(
+            start, end
+        )
+
+        if category is not None:
+            category = validate_category(
+                category,
+                self.list_categories(),
+            )
+
+        if type is not None:
+            type = validate_type(type)
+
+        if q is not None:
+            q = q.strip().casefold()
+
+        if tag is not None:
+            tag = tag.strip().casefold()
+
+        stream = self.repository.iter_transactions()
+
+        try:
+            for transaction in stream:
+
+                if start and transaction.date < start:
+                    continue
+
+                if end and transaction.date > end:
+                    continue
+
+                if category and transaction.category != category:
+                    continue
+
+                if type and transaction.type != type:
+                    continue
+
+                if q and q not in transaction.memo.casefold():
+                    continue
+
+                if tag and not any(
+                    tag == item.casefold()
+                    for item in transaction.tags
+                ):
+                    continue
+
+                yield transaction
+
         finally:
             stream.close()
