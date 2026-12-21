@@ -5,7 +5,8 @@ import unicodedata
 
 from collections.abc import Iterable
 
-from .models import Transaction
+from .models import Transaction, MonthlySummary
+from .validators import validate_positive_int
 
 
 def display_width(value: str) -> int:
@@ -85,3 +86,102 @@ def print_transactions(
         print(f"총 {count}건")
 
     return count
+
+
+
+def print_monthly_summary(
+    summary: MonthlySummary,
+    top: int = 3,
+) -> None:
+    """월별 수입, 지출 및 예산 현황을 출력한다."""
+
+    top = validate_positive_int(top, "상위 조회 개수")
+
+    print("=" * 45)
+    print(f"       {summary.month} 월별 요약")
+    print("=" * 45)
+
+    print(f"거래 건수: {summary.transaction_count}건")
+    print(f"총수입: {format_money(summary.total_income)}")
+    print(f"총지출: {format_money(summary.total_expense)}")
+    print(f"잔액: {format_money(summary.balance)}")
+
+    if summary.transaction_count == 0:
+        print("[안내] 해당 월의 거래 데이터가 없습니다.")
+
+    print("-" * 45)
+    print("[카테고리별 지출]")
+
+    if summary.category_expenses:
+        categories = summary.top_categories(
+            len(summary.category_expenses)
+        )
+
+        for category, amount in categories:
+            percentage = (
+                amount / summary.total_expense * 100
+            )
+
+            print(
+                f"{pad(category, 20)} | "
+                f"{format_money(amount):>12} "
+                f"({percentage:.1f}%)"
+            )
+
+    else:
+        print("[안내] 지출 데이터가 없습니다.")
+
+    print("-" * 45)
+    print(f"[지출 상위 {top}개 카테고리]")
+
+    top_categories = summary.top_categories(top)
+
+    if top_categories:
+        for index, (category, amount) in enumerate(
+            top_categories, start=1
+        ):
+            print(
+                f"{index}. {pad(category, 20)} | "
+                f"{format_money(amount):>12}"
+            )
+    else:
+        print("[안내] 집계할 지출이 없습니다.")
+
+    print("-" * 45)
+    print("[월별 예산 현황]")
+
+    if summary.budget_amount is None:
+        print("[안내] 설정된 예산이 없습니다.")
+
+    else:
+        print(
+            f"설정 예산: "
+            f"{format_money(summary.budget_amount)}"
+        )
+
+        usage = summary.budget_usage
+        remaining = summary.remaining_budget
+
+        if usage is not None:
+            print(f"예산 사용률: {usage:.1f}%")
+
+        if remaining is not None:
+            if summary.is_over_budget:
+                print(
+                    f"[경고] 예산을 "
+                    f"{format_money(abs(remaining))} "
+                    f"초과했습니다."
+                )
+
+            elif remaining == 0:
+                print("[안내] 예산을 100% 사용했습니다.")
+
+            else:
+                print(
+                    f"남은 예산: "
+                    f"{format_money(remaining)}"
+                )
+
+                print("[정상] 예산 범위 내 지출입니다.")
+
+    print("=" * 45)

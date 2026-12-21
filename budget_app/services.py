@@ -1,21 +1,28 @@
-
 """가계부 서비스 계층."""
 
 from pathlib import Path
 from itertools import islice
 from collections.abc import Iterator
-"""가계부 서비스 계층."""
-
 from dataclasses import replace
-from .validators import ValidationError, validate_id
-from .validators import validate_category_name
-from .models import Transaction, generate_id
+
+from .models import (
+    Transaction,
+    generate_id,
+    MonthlySummary,
+    Budget,
+)
+
 from .repository import (
     JsonlStore,
     TransactionRepository,
     initialize_data,
 )
+
 from .validators import (
+    ValidationError,
+    validate_id,
+    validate_category_name,
+    validate_month,
     validate_date,
     validate_type,
     validate_amount,
@@ -24,8 +31,6 @@ from .validators import (
     validate_date_range,
     normalize_tags,
 )
-
-
 class BudgetService:
     """가계부의 주요 업무 기능을 처리한다."""
 
@@ -317,4 +322,100 @@ class BudgetService:
             {"name": category}
             for category in categories
         )
+
+
+    
+    def monthly_summary(
+        self, month: str
+    ) -> MonthlySummary:
+        """지정한 월의 수입과 지출을 집계한다."""
+
+        month = validate_month(month)
+
+        budget = self.get_budget(month)
+
+        summary = MonthlySummary(
+            month=month,
+            budget_amount=(
+                budget.amount
+                if budget is not None
+                else None
+            ),
+        )
+
+        stream = self.repository.iter_transactions()
+
+        try:
+            for transaction in stream:
+
+                if transaction.date[:7] != month:
+                    continue
+
+                summary.transaction_count += 1
+
+                if transaction.type == "income":
+                    summary.total_income += transaction.amount
+
+                elif transaction.type == "expense":
+                    summary.total_expense += transaction.amount
+
+                    category = transaction.category
+
+                    summary.category_expenses[category] = (
+                        summary.category_expenses.get(
+                            category, 0
+                        )
+                        + transaction.amount
+                    )
+
+        finally:
+            stream.close()
+
+        return summary
+
+
+    def set_budget(
+        self,
+        month: str,
+        amount: str | int,
+    ) -> Budget:
+        """지정한 월의 예산을 설정하거나 변경한다."""
+
+        month = validate_month(month)
+        amount = validate_amount(amount)
+
+        budget = Budget(
+            month=month,
+            amount=amount,
+        )
+
+        def records() -> Iterator[dict]:
+            for record in self.budget_store.iter_records():
+                if record["month"] != month:
+                    yield record
+
+            yield budget.to_dict()
+
+        self.budget_store.write_all(records())
+
+        return budget
+
+    def get_budget(
+        self, month: str
+    ) -> Budget | None:
+        """지정한 월의 예산을 조회한다."""
+
+        month = validate_month(month)
+
+        stream = self.budget_store.iter_records()
+
+        try:
+            for record in stream:
+                if record["month"] == month:
+                    return Budget.from_dict(record)
+
+        finally:
+            stream.close()
+
+        return None
 

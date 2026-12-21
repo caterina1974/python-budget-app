@@ -82,3 +82,63 @@ class RecurringTransaction:
         cls, data: dict[str, Any]
     ) -> "RecurringTransaction":
         return cls(**data)
+
+
+
+@dataclass
+class MonthlySummary:
+    """월별 수입, 지출 및 예산 집계 결과."""
+
+    month: str
+    total_income: int = 0
+    total_expense: int = 0
+    transaction_count: int = 0
+
+    category_expenses: dict[str, int] = field(
+        default_factory=dict
+    )
+
+    budget_amount: int | None = None
+
+    @property
+    def balance(self) -> int:
+        """총수입에서 총지출을 뺀 잔액."""
+        return self.total_income - self.total_expense
+
+    @property
+    def budget_usage(self) -> float | None:
+        """설정된 예산 대비 지출 비율."""
+        if self.budget_amount is None:
+            return None
+
+        return (
+            self.total_expense
+            / self.budget_amount
+            * 100
+        )
+
+    @property
+    def remaining_budget(self) -> int | None:
+        """예산에서 지출을 뺀 남은 금액."""
+        if self.budget_amount is None:
+            return None
+
+        return self.budget_amount - self.total_expense
+
+    @property
+    def is_over_budget(self) -> bool:
+        """예산 초과 여부를 반환한다."""
+        if self.budget_amount is None:
+            return False
+
+        return self.total_expense > self.budget_amount
+
+    def top_categories(
+        self, limit: int = 3
+    ) -> list[tuple[str, int]]:
+        """지출 금액이 큰 카테고리부터 반환한다."""
+
+        return sorted(
+            self.category_expenses.items(),
+            key=lambda item: (-item[1], item[0]),
+        )[:limit]

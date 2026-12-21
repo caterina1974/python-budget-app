@@ -3,24 +3,25 @@
 
 import argparse
 import sys
-
 from pathlib import Path
 
 from .decorators import command_handler
-from .formatters import print_transactions
+from .formatters import (
+    print_transactions,
+    print_monthly_summary,
+    format_money,
+)
 from .services import BudgetService
 from .validators import ValidationError
 
 
 class BudgetArgumentParser(argparse.ArgumentParser):
-    """명령어 입력 오류를 일관되게 처리한다."""
 
     def error(self, message: str) -> None:
         raise ValidationError(message)
 
 
 def create_parser() -> argparse.ArgumentParser:
-    """명령어와 옵션을 정의한다."""
 
     parser = BudgetArgumentParser(
         prog="python -m budget_app",
@@ -46,6 +47,7 @@ def create_parser() -> argparse.ArgumentParser:
         required=True,
     )
 
+    # 거래 추가
     add_parser = subparsers.add_parser(
         "add",
         help="거래 추가",
@@ -59,6 +61,7 @@ def create_parser() -> argparse.ArgumentParser:
         help="거래 추가 사용 방법",
     )
 
+    # 거래 목록
     list_parser = subparsers.add_parser(
         "list",
         help="거래 목록 조회",
@@ -79,6 +82,7 @@ def create_parser() -> argparse.ArgumentParser:
         help="조회할 거래 개수 (기본값: 10)",
     )
 
+    # 거래 검색
     search_parser = subparsers.add_parser(
         "search",
         help="조건별 거래 검색",
@@ -124,6 +128,7 @@ def create_parser() -> argparse.ArgumentParser:
         help="태그 검색",
     )
 
+    # 거래 수정
     update_parser = subparsers.add_parser(
         "update",
         help="거래 수정",
@@ -173,6 +178,7 @@ def create_parser() -> argparse.ArgumentParser:
         help="수정할 태그 (쉼표 구분)",
     )
 
+    # 거래 삭제
     delete_parser = subparsers.add_parser(
         "delete",
         help="거래 삭제",
@@ -192,7 +198,7 @@ def create_parser() -> argparse.ArgumentParser:
         help="삭제할 거래 ID",
     )
 
-
+    # 카테고리 관리
     category_parser = subparsers.add_parser(
         "category",
         help="카테고리 관리",
@@ -262,12 +268,100 @@ def create_parser() -> argparse.ArgumentParser:
         help="삭제할 카테고리 이름",
     )
 
+    # 월별 요약
+    summary_parser = subparsers.add_parser(
+        "summary",
+        help="월별 수입 및 지출 요약",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    summary_parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="월별 요약 사용 방법",
+    )
+
+    summary_parser.add_argument(
+        "-month", "--month",
+        required=True,
+        help="조회할 월 (YYYY-MM)",
+    )
+
+    summary_parser.add_argument(
+        "-top", "--top",
+        type=int,
+        default=3,
+        help="지출 상위 카테고리 개수 (기본값: 3)",
+    )
+
+    # 월별 예산 관리
+    budget_parser = subparsers.add_parser(
+        "budget",
+        help="월별 예산 관리",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    budget_parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="예산 관리 사용 방법",
+    )
+
+    budget_subparsers = budget_parser.add_subparsers(
+        dest="budget_command",
+        required=True,
+    )
+
+    budget_set_parser = budget_subparsers.add_parser(
+        "set",
+        help="월별 예산 설정",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    budget_set_parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="예산 설정 사용 방법",
+    )
+
+    budget_set_parser.add_argument(
+        "-month", "--month",
+        required=True,
+        help="설정할 월 (YYYY-MM)",
+    )
+
+    budget_set_parser.add_argument(
+        "-amount", "--amount",
+        required=True,
+        help="설정할 예산 금액",
+    )
+
+    budget_get_parser = budget_subparsers.add_parser(
+        "get",
+        help="월별 예산 조회",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    budget_get_parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="예산 조회 사용 방법",
+    )
+
+    budget_get_parser.add_argument(
+        "-month", "--month",
+        required=True,
+        help="조회할 월 (YYYY-MM)",
+    )
 
     return parser
 
 
 def handle_add(service: BudgetService) -> int:
-    """대화형으로 거래 정보를 입력받는다."""
 
     print("=== 거래 추가 ===")
 
@@ -300,7 +394,6 @@ def handle_add(service: BudgetService) -> int:
 
 @command_handler
 def main(argv: list[str] | None = None) -> int:
-    """명령어를 실행한다."""
 
     parser = create_parser()
 
@@ -313,29 +406,32 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         args = parser.parse_args(argv)
+
     except SystemExit as error:
         return int(error.code or 0)
 
-    service = BudgetService(
-        Path(args.data_dir)
-    )
+    service = BudgetService(Path(args.data_dir))
 
+    # 거래 추가
     if args.command == "add":
         return handle_add(service)
 
+    # 거래 목록
     if args.command == "list":
-        stream = service.list_transactions(
-            args.limit
-        )
+
+        stream = service.list_transactions(args.limit)
 
         try:
             print_transactions(stream)
+
         finally:
             stream.close()
 
         return 0
 
+    # 거래 검색
     if args.command == "search":
+
         stream = service.search_transactions(
             start=args.start,
             end=args.end,
@@ -347,12 +443,15 @@ def main(argv: list[str] | None = None) -> int:
 
         try:
             print_transactions(stream)
+
         finally:
             stream.close()
 
         return 0
 
+    # 거래 수정
     if args.command == "update":
+
         transaction = service.update_transaction(
             transaction_id=args.id,
             date=args.date,
@@ -363,27 +462,26 @@ def main(argv: list[str] | None = None) -> int:
             tags=args.tags,
         )
 
-        print(
-            f"[수정 완료] id={transaction.id}"
-        )
+        print(f"[수정 완료] id={transaction.id}")
 
         print_transactions([transaction])
 
         return 0
 
+    # 거래 삭제
     if args.command == "delete":
+
         service.delete_transaction(args.id)
 
-        print(
-            f"[삭제 완료] id={args.id}"
-        )
+        print(f"[삭제 완료] id={args.id}")
 
         return 0
 
-
+    # 카테고리 관리
     if args.command == "category":
 
         if args.category_command == "list":
+
             categories = service.list_categories()
 
             print("=== 카테고리 목록 ===")
@@ -399,15 +497,15 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.category_command == "add":
+
             name = service.add_category(args.name)
 
-            print(
-                f"[카테고리 추가 완료] {name}"
-            )
+            print(f"[카테고리 추가 완료] {name}")
 
             return 0
 
         if args.category_command == "remove":
+
             service.remove_category(args.name)
 
             print(
@@ -417,7 +515,53 @@ def main(argv: list[str] | None = None) -> int:
 
             return 0
 
+    # 월별 요약
+    if args.command == "summary":
 
-    raise ValidationError(
-        "지원하지 않는 명령어입니다."
-    )
+        summary = service.monthly_summary(args.month)
+
+        print_monthly_summary(
+            summary,
+            top=args.top,
+        )
+
+        return 0
+
+    # 월별 예산 관리
+    if args.command == "budget":
+
+        if args.budget_command == "set":
+
+            budget = service.set_budget(
+                month=args.month,
+                amount=args.amount,
+            )
+
+            print("[예산 설정 완료]")
+            print(f"설정 월: {budget.month}")
+            print(
+                f"설정 예산: "
+                f"{format_money(budget.amount)}"
+            )
+
+            return 0
+
+        if args.budget_command == "get":
+
+            budget = service.get_budget(args.month)
+
+            print("=== 월별 예산 조회 ===")
+            print(f"조회 월: {args.month}")
+
+            if budget is None:
+                print("[안내] 설정된 예산이 없습니다.")
+
+            else:
+                print(
+                    f"설정 예산: "
+                    f"{format_money(budget.amount)}"
+                )
+
+            return 0
+
+    raise ValidationError("지원하지 않는 명령어입니다.")
