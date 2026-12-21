@@ -8,7 +8,7 @@ from collections.abc import Iterator
 
 from dataclasses import replace
 from .validators import ValidationError, validate_id
-
+from .validators import validate_category_name
 from .models import Transaction, generate_id
 from .repository import (
     JsonlStore,
@@ -260,4 +260,61 @@ class BudgetService:
             raise ValidationError(
                 f"존재하지 않는 거래 ID: {transaction_id}"
             )
+
+
+    def add_category(self, name: str) -> str:
+        """새로운 카테고리를 등록한다."""
+
+        name = validate_category_name(name)
+
+        categories = self.list_categories()
+
+        if name in categories:
+            raise ValidationError(
+                f"이미 등록된 카테고리입니다: {name}"
+            )
+
+        categories.append(name)
+
+        self.category_store.write_all(
+            {"name": category}
+            for category in categories
+        )
+
+        return name
+
+    def remove_category(self, name: str) -> None:
+        """사용하지 않는 카테고리를 삭제한다."""
+
+        name = validate_category_name(name)
+
+        categories = self.list_categories()
+
+        if name not in categories:
+            raise ValidationError(
+                f"존재하지 않는 카테고리입니다: {name}"
+            )
+
+        stream = self.repository.iter_transactions()
+
+        try:
+            for transaction in stream:
+                if transaction.category == name:
+                    raise ValidationError(
+                        f"사용 중인 카테고리는 삭제할 수 없습니다: {name}"
+                    )
+        finally:
+            stream.close()
+
+        if len(categories) == 1:
+            raise ValidationError(
+                "마지막 카테고리는 삭제할 수 없습니다."
+            )
+
+        categories.remove(name)
+
+        self.category_store.write_all(
+            {"name": category}
+            for category in categories
+        )
 

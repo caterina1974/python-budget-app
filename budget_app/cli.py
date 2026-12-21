@@ -193,6 +193,76 @@ def create_parser() -> argparse.ArgumentParser:
     )
 
 
+    category_parser = subparsers.add_parser(
+        "category",
+        help="카테고리 관리",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    category_parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="카테고리 관리 사용 방법",
+    )
+
+    category_subparsers = category_parser.add_subparsers(
+        dest="category_command",
+        required=True,
+    )
+
+    category_list_parser = category_subparsers.add_parser(
+        "list",
+        help="카테고리 목록 조회",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    category_list_parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="카테고리 목록 사용 방법",
+    )
+
+    category_add_parser = category_subparsers.add_parser(
+        "add",
+        help="카테고리 추가",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    category_add_parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="카테고리 추가 사용 방법",
+    )
+
+    category_add_parser.add_argument(
+        "-name", "--name",
+        required=True,
+        help="추가할 카테고리 이름",
+    )
+
+    category_remove_parser = category_subparsers.add_parser(
+        "remove",
+        help="카테고리 삭제",
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    category_remove_parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help="카테고리 삭제 사용 방법",
+    )
+
+    category_remove_parser.add_argument(
+        "-name", "--name",
+        required=True,
+        help="삭제할 카테고리 이름",
+    )
+
+
     return parser
 
 
@@ -309,6 +379,43 @@ def main(argv: list[str] | None = None) -> int:
         )
 
         return 0
+
+
+    if args.command == "category":
+
+        if args.category_command == "list":
+            categories = service.list_categories()
+
+            print("=== 카테고리 목록 ===")
+
+            for index, category in enumerate(
+                categories, start=1
+            ):
+                print(f"{index:02d}. {category}")
+
+            print("-" * 30)
+            print(f"총 {len(categories)}개")
+
+            return 0
+
+        if args.category_command == "add":
+            name = service.add_category(args.name)
+
+            print(
+                f"[카테고리 추가 완료] {name}"
+            )
+
+            return 0
+
+        if args.category_command == "remove":
+            service.remove_category(args.name)
+
+            print(
+                f"[카테고리 삭제 완료] "
+                f"{args.name.strip().lower()}"
+            )
+
+            return 0
 
 
     raise ValidationError(
