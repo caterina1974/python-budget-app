@@ -50,6 +50,12 @@ def create_subcommand(
 
     add_help_option(parser)
 
+    parser.add_argument(
+        "-data-dir", "--data-dir",
+        default=argparse.SUPPRESS,
+        help="데이터 저장 폴더",
+    )
+
     return parser
 
 

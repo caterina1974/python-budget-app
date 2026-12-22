@@ -51,6 +51,28 @@ class TestCLI(unittest.TestCase):
             ),
         )
 
+    def test_data_dir_after_command(self):
+        target = Path(self.temp_dir.name) / "custom"
+        result = self.run_cli("list", "-data-dir", str(target))
+        self.assertEqual(result.returncode, 0)
+        self.assertTrue((target / "transactions.jsonl").is_file())
+        self.assertFalse(self.data_dir.exists())
+
+    def test_data_dir_after_nested_command(self):
+        target = Path(self.temp_dir.name) / "custom"
+        result = self.run_cli(
+            "budget", "get", "-month", "2026-12",
+            "-data-dir", str(target),
+        )
+        self.assertEqual(result.returncode, 0)
+        self.assertTrue((target / "budgets.jsonl").is_file())
+        self.assertFalse(self.data_dir.exists())
+
+    def test_data_dir_before_command(self):
+        result = self.run_cli("list")
+        self.assertEqual(result.returncode, 0)
+        self.assertTrue((self.data_dir / "transactions.jsonl").is_file())
+
     def test_01_main_help(self):
         result = self.run_cli("-help")
         self.assertEqual(result.returncode, 0)
