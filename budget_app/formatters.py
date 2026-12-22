@@ -26,6 +26,29 @@ def pad(value: str, width: int) -> str:
     )
 
 
+def wrap_display(value: str, width: int) -> list[str]:
+    lines = []
+    current = ""
+
+    for char in value:
+        if char == "\n":
+            lines.append(current)
+            current = ""
+            continue
+
+        if not char.isprintable():
+            char = " "
+
+        if display_width(current + char) > width:
+            lines.append(current)
+            current = ""
+
+        current += char
+
+    lines.append(current)
+    return lines
+
+
 def format_money(amount: int) -> str:
     """금액에 천 단위 쉼표를 추가한다."""
     return f"{amount:,}원"
@@ -34,29 +57,27 @@ def format_money(amount: int) -> str:
 def print_transactions(
     transactions: Iterable[Transaction],
 ) -> int:
-    """거래 목록을 스트리밍 방식으로 출력한다."""
+    """Print transactions without loading all records."""
 
-    widths = (35, 10, 8, 30, 16)
-
+    widths = (47, 10, 8, 20, 16, 30)
     headers = (
-        "거래 ID",
-        "날짜",
-        "타입",
-        "카테고리",
-        "금액",
+        "거래 ID", "날짜", "타입",
+        "카테고리", "금액", "메모 / 태그",
     )
 
-    header = " | ".join(
-        pad(value, width)
-        for value, width in zip(headers, widths)
+    separator = "-" * (
+        sum(widths) + 3 * (len(widths) - 1)
     )
 
     count = 0
 
     for transaction in transactions:
         if count == 0:
-            print(header + " | 메모 / 태그")
-            print("-" * 125)
+            print(" | ".join(
+                pad(value, width)
+                for value, width in zip(headers, widths)
+            ))
+            print(separator)
 
         values = (
             transaction.id,
@@ -64,29 +85,29 @@ def print_transactions(
             transaction.type,
             transaction.category,
             format_money(transaction.amount),
+            transaction.memo + " / " + ", ".join(transaction.tags),
         )
 
-        row = " | ".join(
-            pad(value, width)
+        columns = [
+            wrap_display(value, width)
             for value, width in zip(values, widths)
-        )
+        ]
 
-        tags = ", ".join(transaction.tags)
-
-        print(
-            f"{row} | {transaction.memo} / {tags}"
-        )
+        for index in range(max(map(len, columns))):
+            print(" | ".join(
+                pad(lines[index] if index < len(lines) else "", width)
+                for lines, width in zip(columns, widths)
+            ))
 
         count += 1
 
     if count == 0:
         print("[안내] 조회할 거래 데이터가 없습니다.")
     else:
-        print("-" * 125)
+        print(separator)
         print(f"총 {count}건")
 
     return count
-
 
 
 def print_monthly_summary(
