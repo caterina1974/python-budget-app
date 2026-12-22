@@ -675,6 +675,16 @@ Ubuntu 환경에서 push, pull request 및 수동 실행 시 테스트를 수행
 
 CLI 개선 이후 최신 로컬 테스트는 195개가 통과했습니다.
 
+최신 GitHub Actions 실행 #22에서도 모든 테스트 작업이 성공했습니다.
+
+- 커밋: 5c03c52
+- 브랜치: main
+- 실행 시간: 38초
+- 테스트 작업: 3개 모두 성공
+
+![최종 GitHub Actions 성공](docs/screenshots/26-1_GitHub_Actions_최종성공.png)
+
+
 [최신 GitHub Actions 실행 기록](https://github.com/caterina1974/python-budget-app/actions)
 
 ## 12. Git 및 GitHub 활용
@@ -874,7 +884,8 @@ Python 표준 라이브러리만으로 거래 관리, 검색, 월별 분석, 예
 | 86 | [24-1_최종자동테스트_195개](docs/screenshots/24-1_최종자동테스트_195개.png) |
 | 87 | [24_자동테스트](docs/screenshots/24_자동테스트.png) |
 | 88 | [25_Git_브랜치병합](docs/screenshots/25_Git_브랜치병합.png) |
-| 89 | [26_GitHub_Actions](docs/screenshots/26_GitHub_Actions.png) |
+| 89 | [26-1_GitHub_Actions_최종성공](docs/screenshots/26-1_GitHub_Actions_최종성공.png) |
+| 90 | [26_GitHub_Actions](docs/screenshots/26_GitHub_Actions.png) |
 
 ## GitHub 저장소
 
