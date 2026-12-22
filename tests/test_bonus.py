@@ -183,3 +183,130 @@ class TestBackup(unittest.TestCase):
             )
 
         self.assertEqual(len(self.manager.list_backups()), 2)
+
+
+
+from budget_app.recurring import RecurringManager
+
+
+class TestRecurring(unittest.TestCase):
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.data_dir = Path(self.temp.name) / "data"
+        self.service = BudgetService(self.data_dir)
+        self.manager = RecurringManager(self.service)
+
+    def add_rule(self, day=31):
+        return self.manager.add_recurring(
+            "expense", day, 500000, "rent",
+            "월세", "rent,monthly"
+        )
+
+    def test_empty_rules(self):
+        self.assertEqual(self.manager.list_recurring(), [])
+
+    def test_add_rule(self):
+        rule = self.add_rule()
+        self.assertEqual(rule.day, 31)
+        self.assertEqual(rule.amount, 500000)
+        self.assertEqual(rule.tags, ["rent", "monthly"])
+
+    def test_rule_persistence(self):
+        rule = self.add_rule()
+        service = BudgetService(self.data_dir)
+        manager = RecurringManager(service)
+        self.assertEqual(manager.list_recurring()[0], rule)
+
+    def test_apply_month(self):
+        self.add_rule()
+        self.assertEqual(
+            self.manager.apply_recurring("2026-12"), (1, 0)
+        )
+        transactions = list(self.service.list_transactions())
+        self.assertEqual(len(transactions), 1)
+        self.assertEqual(transactions[0].date, "2026-12-31")
+        self.assertEqual(transactions[0].amount, 500000)
+
+    def test_duplicate_prevention(self):
+        self.add_rule()
+        self.manager.apply_recurring("2026-12")
+        self.assertEqual(
+            self.manager.apply_recurring("2026-12"), (0, 1)
+        )
+        self.assertEqual(
+            len(list(self.service.list_transactions())), 1
+        )
+
+    def test_different_months(self):
+        self.add_rule()
+        self.manager.apply_recurring("2026-12")
+        self.assertEqual(
+            self.manager.apply_recurring("2027-01"), (1, 0)
+        )
+        self.assertEqual(
+            len(list(self.service.list_transactions())), 2
+        )
+
+    def test_month_end_adjustment(self):
+        self.add_rule()
+        expected = {
+            "2027-02": "2027-02-28",
+            "2028-02": "2028-02-29",
+            "2027-04": "2027-04-30",
+        }
+        for month, date in expected.items():
+            with self.subTest(month=month):
+                self.manager.apply_recurring(month)
+                dates = [
+                    t.date for t in self.service.list_transactions()
+                ]
+                self.assertIn(date, dates)
+
+    def test_remove_preserves_transactions(self):
+        rule = self.add_rule()
+        self.manager.apply_recurring("2026-12")
+        self.manager.remove_recurring(rule.id)
+        self.assertEqual(self.manager.list_recurring(), [])
+        self.assertEqual(
+            len(list(self.service.list_transactions())), 1
+        )
+        self.assertEqual(
+            self.manager.apply_recurring("2027-01"), (0, 0)
+        )
+
+    def test_invalid_day(self):
+        for day in (0, 32, -1):
+            with self.subTest(day=day):
+                with self.assertRaises(ValidationError):
+                    self.add_rule(day)
+        self.assertEqual(self.manager.list_recurring(), [])
+
+    def test_invalid_rule_values(self):
+        for kind, amount, category in [
+            ("invalid", 1000, "rent"),
+            ("expense", 0, "rent"),
+            ("expense", 1000, "unknown"),
+        ]:
+            with self.subTest(kind=kind, amount=amount, category=category):
+                with self.assertRaises(ValidationError):
+                    self.manager.add_recurring(
+                        kind, 15, amount, category
+                    )
+        self.assertEqual(self.manager.list_recurring(), [])
+
+    def test_invalid_month_and_missing_id(self):
+        with self.assertRaises(ValidationError):
+            self.manager.apply_recurring("2026-13")
+        with self.assertRaises(ValidationError):
+            self.manager.remove_recurring("REC-missing")
+
+    def test_category_protection(self):
+        rule = self.add_rule()
+        with self.assertRaises(ValidationError):
+            self.service.remove_category("rent")
+        self.assertIn("rent", self.service.list_categories())
+        self.manager.remove_recurring(rule.id)
+        self.service.remove_category("rent")
+        self.assertNotIn("rent", self.service.list_categories())

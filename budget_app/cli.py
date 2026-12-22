@@ -13,6 +13,7 @@ from .formatters import (
 from .services import BudgetService
 from .csv_io import CsvManager
 from .backup import BackupManager
+from .recurring import RecurringManager
 from .validators import ValidationError
 
 
@@ -373,6 +374,39 @@ def create_parser() -> argparse.ArgumentParser:
         help="복구 확인 생략",
     )
 
+    recurring_parser = create_subcommand(
+        subparsers, "recurring", "반복 거래 관리"
+    )
+
+    recurring_sub = recurring_parser.add_subparsers(
+        dest="recurring_command",
+        required=True,
+    )
+
+    recurring_add = create_subcommand(
+        recurring_sub, "add", "반복 거래 등록"
+    )
+    recurring_add.add_argument("-type", "--type", required=True)
+    recurring_add.add_argument("-day", "--day", required=True)
+    recurring_add.add_argument("-amount", "--amount", required=True)
+    recurring_add.add_argument("-category", "--category", required=True)
+    recurring_add.add_argument("-memo", "--memo", default="")
+    recurring_add.add_argument("-tags", "--tags", default="")
+
+    create_subcommand(
+        recurring_sub, "list", "반복 거래 목록 조회"
+    )
+
+    recurring_remove = create_subcommand(
+        recurring_sub, "remove", "반복 거래 삭제"
+    )
+    recurring_remove.add_argument("-id", "--id", required=True)
+
+    recurring_apply = create_subcommand(
+        recurring_sub, "apply", "월별 반복 거래 자동 생성"
+    )
+    recurring_apply.add_argument("-month", "--month", required=True)
+
     return parser
 
 
@@ -546,6 +580,65 @@ def handle_restore(
     return 0
 
 
+def handle_recurring(
+    service: BudgetService,
+    args: argparse.Namespace,
+) -> int:
+    manager = RecurringManager(service)
+
+    if args.recurring_command == "add":
+        rule = manager.add_recurring(
+            type=args.type,
+            day=args.day,
+            amount=args.amount,
+            category=args.category,
+            memo=args.memo,
+            tags=args.tags,
+        )
+
+        print("=== 반복 거래 등록 완료 ===")
+        print(f"등록 ID: {rule.id}")
+        print(f"반복 날짜: 매월 {rule.day}일")
+        print(f"금액: {format_money(rule.amount)}")
+        return 0
+
+    if args.recurring_command == "list":
+        rules = manager.list_recurring()
+
+        print("=== 반복 거래 목록 ===")
+
+        if not rules:
+            print("등록된 반복 거래가 없습니다.")
+            return 0
+
+        for rule in rules:
+            print(f"ID: {rule.id}")
+            print(f"매월 {rule.day}일 | {rule.type} | {rule.category}")
+            print(f"금액: {format_money(rule.amount)}")
+            print(f"메모: {rule.memo}")
+            print("태그: " + ", ".join(rule.tags))
+            print("-" * 50)
+
+        print(f"전체 반복 거래: {len(rules)}건")
+        return 0
+
+    if args.recurring_command == "remove":
+        manager.remove_recurring(args.id)
+        print(f"[삭제 완료] 반복 거래 ID: {args.id}")
+        return 0
+
+    if args.recurring_command == "apply":
+        created, skipped = manager.apply_recurring(args.month)
+
+        print("=== 월별 반복 거래 자동 생성 결과 ===")
+        print(f"대상 월: {args.month}")
+        print(f"신규 등록: {created}건")
+        print(f"중복 건너뛰기: {skipped}건")
+        return 0
+
+    raise ValidationError("지원하지 않는 반복 거래 명령어입니다.")
+
+
 @command_handler
 def main(argv: list[str] | None = None) -> int:
 
@@ -584,6 +677,9 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     service = BudgetService(Path(args.data_dir))
+
+    if args.command == "recurring":
+        return handle_recurring(service, args)
 
     # 거래 추가
     if args.command == "add":

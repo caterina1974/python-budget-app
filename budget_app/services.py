@@ -311,6 +311,21 @@ class BudgetService:
         finally:
             stream.close()
 
+        recurring_store = JsonlStore(
+            self.data_dir / "recurring.jsonl"
+        )
+
+        recurring_stream = recurring_store.iter_records()
+
+        try:
+            for record in recurring_stream:
+                if record["category"] == name:
+                    raise ValidationError(
+                        f"반복 거래에서 사용 중인 카테고리는 삭제할 수 없습니다: {name}"
+                    )
+        finally:
+            recurring_stream.close()
+
         if len(categories) == 1:
             raise ValidationError(
                 "마지막 카테고리는 삭제할 수 없습니다."
