@@ -731,6 +731,17 @@ feature/cli-improvements 브랜치를 생성하여 CLI 데이터 저장 경로 �
 
 ![웹훅 초기 연결](docs/screenshots/02-1_웹훅_연결완료.png)
 
+#### 웹훅 최종 검증 결과
+
+- 검증일: 2026-12-22
+- HTTP 응답: 200 OK
+- 서버 응답: STORED
+- 응답 시간: 1.25초
+- 데이터 전달: 성공
+
+![웹훅 최종 연결 성공](docs/screenshots/27_웹훅_최종연결완료.png)
+
+
 ## 13. 개인정보 및 데이터 안전성
 
 .gitignore를 사용하여 실제 거래 데이터, 백업 파일, 내보내기 파일, 실행 로그, Python 캐시 및 환경 설정 파일 등을 Git 관리 대상에서 제외합니다.
@@ -886,6 +897,7 @@ Python 표준 라이브러리만으로 거래 관리, 검색, 월별 분석, 예
 | 88 | [25_Git_브랜치병합](docs/screenshots/25_Git_브랜치병합.png) |
 | 89 | [26-1_GitHub_Actions_최종성공](docs/screenshots/26-1_GitHub_Actions_최종성공.png) |
 | 90 | [26_GitHub_Actions](docs/screenshots/26_GitHub_Actions.png) |
+| 91 | [27_웹훅_최종연결완료](docs/screenshots/27_웹훅_최종연결완료.png) |
 
 ## GitHub 저장소
 
