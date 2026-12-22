@@ -142,3 +142,58 @@ class MonthlySummary:
             self.category_expenses.items(),
             key=lambda item: (-item[1], item[0]),
         )[:limit]
+
+
+@dataclass
+class CsvImportError:
+    """CSV 가져오기 실패 정보."""
+
+    line_number: int
+    reason: str
+
+
+@dataclass
+class CsvImportResult:
+    """CSV 가져오기 처리 결과."""
+
+    success_count: int = 0
+    failure_count: int = 0
+
+    errors: list[CsvImportError] = field(
+        default_factory=list
+    )
+
+    @property
+    def total_count(self) -> int:
+        """전체 처리 건수를 반환한다."""
+
+        return self.success_count + self.failure_count
+
+    def add_success(self) -> None:
+        """성공 건수를 증가시킨다."""
+
+        self.success_count += 1
+
+    def add_failure(
+        self,
+        line_number: int,
+        reason: str,
+    ) -> None:
+        """실패 건수와 오류 정보를 기록한다."""
+
+        self.failure_count += 1
+
+        self.errors.append(
+            CsvImportError(
+                line_number=line_number,
+                reason=reason,
+            )
+        )
+
+
+@dataclass
+class CsvExportResult:
+    """CSV 내보내기 처리 결과."""
+
+    file_path: str
+    exported_count: int = 0

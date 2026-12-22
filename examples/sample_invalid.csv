@@ -1,0 +1,11 @@
+date,type,category,amount,memo,tags
+2026-12-19,expense,food,12000,정상 거래,meal
+2026-02-30,expense,food,5000,잘못된 날짜,date
+2026-12-19,expense,food,-5000,음수 금액,amount
+2026-12-19,expense,food,0,0원 금액,amount
+2026-12-19,expense,unknown,5000,미등록 카테고리,category
+2026-12-19,wrong,food,5000,잘못된 거래 타입,type
+2026-12-19,expense,food,abc,문자 금액,amount
+2026-12-19,expense,food,5000,필드 누락
+2026-12-20,income,salary,100000,정상 수입,salary
+2026-12-21,expense,transport,3000,정상 교통비,bus

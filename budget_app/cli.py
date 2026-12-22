@@ -1,4 +1,3 @@
-
 """가계부 명령줄 인터페이스."""
 
 import argparse
@@ -12,6 +11,7 @@ from .formatters import (
     format_money,
 )
 from .services import BudgetService
+from .csv_io import CsvManager
 from .validators import ValidationError
 
 
@@ -19,6 +19,36 @@ class BudgetArgumentParser(argparse.ArgumentParser):
 
     def error(self, message: str) -> None:
         raise ValidationError(message)
+
+
+def add_help_option(
+    parser: argparse.ArgumentParser,
+    description: str = "사용 방법 출력",
+) -> None:
+
+    parser.add_argument(
+        "-help", "--help", "-h",
+        action="help",
+        help=description,
+    )
+
+
+def create_subcommand(
+    subparsers,
+    name: str,
+    description: str,
+) -> argparse.ArgumentParser:
+
+    parser = subparsers.add_parser(
+        name,
+        help=description,
+        add_help=False,
+        allow_abbrev=False,
+    )
+
+    add_help_option(parser)
+
+    return parser
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -30,11 +60,7 @@ def create_parser() -> argparse.ArgumentParser:
         allow_abbrev=False,
     )
 
-    parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="사용 방법 출력",
-    )
+    add_help_option(parser)
 
     parser.add_argument(
         "-data-dir", "--data-dir",
@@ -48,31 +74,17 @@ def create_parser() -> argparse.ArgumentParser:
     )
 
     # 거래 추가
-    add_parser = subparsers.add_parser(
+    add_parser = create_subcommand(
+        subparsers,
         "add",
-        help="거래 추가",
-        add_help=False,
-        allow_abbrev=False,
-    )
-
-    add_parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="거래 추가 사용 방법",
+        "거래 추가",
     )
 
     # 거래 목록
-    list_parser = subparsers.add_parser(
+    list_parser = create_subcommand(
+        subparsers,
         "list",
-        help="거래 목록 조회",
-        add_help=False,
-        allow_abbrev=False,
-    )
-
-    list_parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="목록 조회 사용 방법",
+        "거래 목록 조회",
     )
 
     list_parser.add_argument(
@@ -83,17 +95,10 @@ def create_parser() -> argparse.ArgumentParser:
     )
 
     # 거래 검색
-    search_parser = subparsers.add_parser(
+    search_parser = create_subcommand(
+        subparsers,
         "search",
-        help="조건별 거래 검색",
-        add_help=False,
-        allow_abbrev=False,
-    )
-
-    search_parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="검색 사용 방법",
+        "조건별 거래 검색",
     )
 
     search_parser.add_argument(
@@ -129,17 +134,10 @@ def create_parser() -> argparse.ArgumentParser:
     )
 
     # 거래 수정
-    update_parser = subparsers.add_parser(
+    update_parser = create_subcommand(
+        subparsers,
         "update",
-        help="거래 수정",
-        add_help=False,
-        allow_abbrev=False,
-    )
-
-    update_parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="거래 수정 사용 방법",
+        "거래 수정",
     )
 
     update_parser.add_argument(
@@ -179,17 +177,10 @@ def create_parser() -> argparse.ArgumentParser:
     )
 
     # 거래 삭제
-    delete_parser = subparsers.add_parser(
+    delete_parser = create_subcommand(
+        subparsers,
         "delete",
-        help="거래 삭제",
-        add_help=False,
-        allow_abbrev=False,
-    )
-
-    delete_parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="거래 삭제 사용 방법",
+        "거래 삭제",
     )
 
     delete_parser.add_argument(
@@ -199,48 +190,29 @@ def create_parser() -> argparse.ArgumentParser:
     )
 
     # 카테고리 관리
-    category_parser = subparsers.add_parser(
+    category_parser = create_subcommand(
+        subparsers,
         "category",
-        help="카테고리 관리",
-        add_help=False,
-        allow_abbrev=False,
+        "카테고리 관리",
     )
 
-    category_parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="카테고리 관리 사용 방법",
+    category_subparsers = (
+        category_parser.add_subparsers(
+            dest="category_command",
+            required=True,
+        )
     )
 
-    category_subparsers = category_parser.add_subparsers(
-        dest="category_command",
-        required=True,
-    )
-
-    category_list_parser = category_subparsers.add_parser(
+    category_list_parser = create_subcommand(
+        category_subparsers,
         "list",
-        help="카테고리 목록 조회",
-        add_help=False,
-        allow_abbrev=False,
+        "카테고리 목록 조회",
     )
 
-    category_list_parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="카테고리 목록 사용 방법",
-    )
-
-    category_add_parser = category_subparsers.add_parser(
+    category_add_parser = create_subcommand(
+        category_subparsers,
         "add",
-        help="카테고리 추가",
-        add_help=False,
-        allow_abbrev=False,
-    )
-
-    category_add_parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="카테고리 추가 사용 방법",
+        "카테고리 추가",
     )
 
     category_add_parser.add_argument(
@@ -249,17 +221,10 @@ def create_parser() -> argparse.ArgumentParser:
         help="추가할 카테고리 이름",
     )
 
-    category_remove_parser = category_subparsers.add_parser(
+    category_remove_parser = create_subcommand(
+        category_subparsers,
         "remove",
-        help="카테고리 삭제",
-        add_help=False,
-        allow_abbrev=False,
-    )
-
-    category_remove_parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="카테고리 삭제 사용 방법",
+        "카테고리 삭제",
     )
 
     category_remove_parser.add_argument(
@@ -269,17 +234,10 @@ def create_parser() -> argparse.ArgumentParser:
     )
 
     # 월별 요약
-    summary_parser = subparsers.add_parser(
+    summary_parser = create_subcommand(
+        subparsers,
         "summary",
-        help="월별 수입 및 지출 요약",
-        add_help=False,
-        allow_abbrev=False,
-    )
-
-    summary_parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="월별 요약 사용 방법",
+        "월별 수입 및 지출 요약",
     )
 
     summary_parser.add_argument(
@@ -296,17 +254,10 @@ def create_parser() -> argparse.ArgumentParser:
     )
 
     # 월별 예산 관리
-    budget_parser = subparsers.add_parser(
+    budget_parser = create_subcommand(
+        subparsers,
         "budget",
-        help="월별 예산 관리",
-        add_help=False,
-        allow_abbrev=False,
-    )
-
-    budget_parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="예산 관리 사용 방법",
+        "월별 예산 관리",
     )
 
     budget_subparsers = budget_parser.add_subparsers(
@@ -314,17 +265,10 @@ def create_parser() -> argparse.ArgumentParser:
         required=True,
     )
 
-    budget_set_parser = budget_subparsers.add_parser(
+    budget_set_parser = create_subcommand(
+        budget_subparsers,
         "set",
-        help="월별 예산 설정",
-        add_help=False,
-        allow_abbrev=False,
-    )
-
-    budget_set_parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="예산 설정 사용 방법",
+        "월별 예산 설정",
     )
 
     budget_set_parser.add_argument(
@@ -339,23 +283,59 @@ def create_parser() -> argparse.ArgumentParser:
         help="설정할 예산 금액",
     )
 
-    budget_get_parser = budget_subparsers.add_parser(
+    budget_get_parser = create_subcommand(
+        budget_subparsers,
         "get",
-        help="월별 예산 조회",
-        add_help=False,
-        allow_abbrev=False,
-    )
-
-    budget_get_parser.add_argument(
-        "-help", "--help", "-h",
-        action="help",
-        help="예산 조회 사용 방법",
+        "월별 예산 조회",
     )
 
     budget_get_parser.add_argument(
         "-month", "--month",
         required=True,
         help="조회할 월 (YYYY-MM)",
+    )
+
+    # CSV 가져오기
+    import_parser = create_subcommand(
+        subparsers,
+        "import",
+        "CSV 거래 데이터 가져오기",
+    )
+
+    import_parser.add_argument(
+        "-file", "--file",
+        required=True,
+        help="가져올 CSV 파일 경로",
+    )
+
+    # CSV 내보내기
+    export_parser = create_subcommand(
+        subparsers,
+        "export",
+        "거래 데이터를 CSV로 내보내기",
+    )
+
+    export_parser.add_argument(
+        "-file", "--file",
+        required=True,
+        help="저장할 CSV 파일 경로",
+    )
+
+    export_parser.add_argument(
+        "-month", "--month",
+        help="내보낼 월 (YYYY-MM)",
+    )
+
+    export_parser.add_argument(
+        "-from", "--from",
+        dest="start",
+        help="시작일 (YYYY-MM-DD)",
+    )
+
+    export_parser.add_argument(
+        "-to", "--to",
+        dest="end",
+        help="종료일 (YYYY-MM-DD)",
     )
 
     return parser
@@ -392,6 +372,83 @@ def handle_add(service: BudgetService) -> int:
     return 0
 
 
+def handle_import(
+    service: BudgetService,
+    file_path: str,
+) -> int:
+
+    csv_manager = CsvManager(service)
+
+    result = csv_manager.import_csv(
+        file_path=file_path,
+    )
+
+    print("=" * 45)
+    print("       CSV 가져오기 결과")
+    print("=" * 45)
+    print(f"파일 경로: {file_path}")
+    print(f"전체 처리: {result.total_count}건")
+    print(f"가져오기 성공: {result.success_count}건")
+    print(f"가져오기 실패: {result.failure_count}건")
+
+    if result.errors:
+
+        print("-" * 45)
+        print("[실패 상세 정보]")
+
+        for error in result.errors:
+            print(
+                f"{error.line_number}번째 줄: "
+                f"{error.reason}"
+            )
+
+        print("-" * 45)
+        print("[주의] 정상 거래만 저장되었습니다.")
+        print("=" * 45)
+
+        return 2
+
+    print("-" * 45)
+    print("[완료] CSV 가져오기가 완료되었습니다.")
+    print("=" * 45)
+
+    return 0
+
+
+def handle_export(
+    service: BudgetService,
+    file_path: str,
+    month: str | None = None,
+    start: str | None = None,
+    end: str | None = None,
+) -> int:
+
+    csv_manager = CsvManager(service)
+
+    result = csv_manager.export_csv(
+        file_path=file_path,
+        month=month,
+        start=start,
+        end=end,
+    )
+
+    print("=" * 45)
+    print("       CSV 내보내기 결과")
+    print("=" * 45)
+    print(f"저장 경로: {result.file_path}")
+    print(f"내보내기 건수: {result.exported_count}건")
+
+    if result.exported_count == 0:
+        print("[안내] 해당 기간에 거래가 없습니다.")
+        print("[안내] CSV 헤더만 저장되었습니다.")
+
+    print("-" * 45)
+    print("[완료] CSV 내보내기가 완료되었습니다.")
+    print("=" * 45)
+
+    return 0
+
+
 @command_handler
 def main(argv: list[str] | None = None) -> int:
 
@@ -419,7 +476,9 @@ def main(argv: list[str] | None = None) -> int:
     # 거래 목록
     if args.command == "list":
 
-        stream = service.list_transactions(args.limit)
+        stream = service.list_transactions(
+            args.limit
+        )
 
         try:
             print_transactions(stream)
@@ -518,7 +577,9 @@ def main(argv: list[str] | None = None) -> int:
     # 월별 요약
     if args.command == "summary":
 
-        summary = service.monthly_summary(args.month)
+        summary = service.monthly_summary(
+            args.month
+        )
 
         print_monthly_summary(
             summary,
@@ -548,7 +609,9 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.budget_command == "get":
 
-            budget = service.get_budget(args.month)
+            budget = service.get_budget(
+                args.month
+            )
 
             print("=== 월별 예산 조회 ===")
             print(f"조회 월: {args.month}")
@@ -563,5 +626,24 @@ def main(argv: list[str] | None = None) -> int:
                 )
 
             return 0
+
+    # CSV 가져오기
+    if args.command == "import":
+
+        return handle_import(
+            service=service,
+            file_path=args.file,
+        )
+
+    # CSV 내보내기
+    if args.command == "export":
+
+        return handle_export(
+            service=service,
+            file_path=args.file,
+            month=args.month,
+            start=args.start,
+            end=args.end,
+        )
 
     raise ValidationError("지원하지 않는 명령어입니다.")
