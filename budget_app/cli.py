@@ -12,6 +12,7 @@ from .formatters import (
 )
 from .services import BudgetService
 from .csv_io import CsvManager
+from .backup import BackupManager
 from .validators import ValidationError
 
 
@@ -338,6 +339,40 @@ def create_parser() -> argparse.ArgumentParser:
         help="종료일 (YYYY-MM-DD)",
     )
 
+
+    backup_parser = create_subcommand(
+        subparsers, "backup", "가계부 데이터 백업"
+    )
+    backup_parser.add_argument(
+        "-list", "--list",
+        action="store_true",
+        help="백업 파일 목록 조회",
+    )
+    backup_parser.add_argument(
+        "-backup-dir", "--backup-dir",
+        default="backups",
+        help="백업 폴더 경로",
+    )
+
+    restore_parser = create_subcommand(
+        subparsers, "restore", "가계부 데이터 복구"
+    )
+    restore_parser.add_argument(
+        "-file", "--file",
+        required=True,
+        help="복구할 ZIP 백업 파일 경로",
+    )
+    restore_parser.add_argument(
+        "-backup-dir", "--backup-dir",
+        default="backups",
+        help="안전 백업 폴더 경로",
+    )
+    restore_parser.add_argument(
+        "-yes", "--yes",
+        action="store_true",
+        help="복구 확인 생략",
+    )
+
     return parser
 
 
@@ -449,6 +484,68 @@ def handle_export(
     return 0
 
 
+def handle_backup(
+    manager: BackupManager,
+    show_list: bool = False,
+) -> int:
+    if show_list:
+        items = manager.list_backups()
+
+        print("=== 백업 파일 목록 ===")
+
+        if not items:
+            print("저장된 백업 파일이 없습니다.")
+            return 0
+
+        for index, item in enumerate(items, start=1):
+            print(f"{index}. {item['file_name']}")
+            print(f"   시간: {item['created_at']}")
+            print(f"   크기: {item['file_size']:,} bytes")
+
+        print(f"전체 백업: {len(items)}개")
+        return 0
+
+    result = manager.create_backup()
+
+    print("=== 백업 완료 ===")
+    print(f"저장 경로: {result.file_path}")
+    print(f"생성 시간: {result.created_at}")
+    print(f"백업 파일 수: {result.file_count}개")
+    print(f"원본 크기: {result.original_size:,} bytes")
+    print(f"백업 크기: {result.backup_size:,} bytes")
+
+    return 0
+
+
+def handle_restore(
+    manager: BackupManager,
+    file_path: str,
+    confirmed: bool = False,
+) -> int:
+    manager.verify_backup(file_path)
+
+    print("=== 가계부 데이터 복구 ===")
+    print(f"복구 대상: {file_path}")
+    print("[주의] 현재 데이터가 백업 데이터로 교체됩니다.")
+    print("복구 전에 현재 데이터를 안전 백업합니다.")
+
+    if not confirmed:
+        answer = input("복구하시겠습니까? (y/N): ")
+
+        if answer.strip().lower() not in ("y", "yes"):
+            print("복구를 취소했습니다.")
+            return 0
+
+    safety_backup = manager.restore_backup(file_path)
+
+    print("=== 복구 완료 ===")
+    print(f"복구한 백업: {file_path}")
+    print(f"안전 백업: {safety_backup.file_path}")
+    print("데이터 파일 4개를 복구했습니다.")
+
+    return 0
+
+
 @command_handler
 def main(argv: list[str] | None = None) -> int:
 
@@ -466,6 +563,25 @@ def main(argv: list[str] | None = None) -> int:
 
     except SystemExit as error:
         return int(error.code or 0)
+
+    # 백업 및 복구 명령어 처리
+    if args.command in ("backup", "restore"):
+        manager = BackupManager(
+            data_dir=Path(args.data_dir),
+            backup_dir=Path(args.backup_dir),
+        )
+
+        if args.command == "backup":
+            return handle_backup(
+                manager,
+                show_list=args.list,
+            )
+
+        return handle_restore(
+            manager,
+            file_path=args.file,
+            confirmed=args.yes,
+        )
 
     service = BudgetService(Path(args.data_dir))
 
