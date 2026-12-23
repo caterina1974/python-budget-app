@@ -10,6 +10,9 @@ from typing import Any
 from collections.abc import Iterable, Iterator
 
 from .models import Transaction
+from .backup import BackupManager
+from .locking import file_lock, LockConflictError
+from contextlib import contextmanager
 
 
 DEFAULT_CATEGORIES = (
@@ -147,64 +150,99 @@ class TransactionRepository:
 
         return None
 
+    @contextmanager
+    def _write_lock(self) -> Iterator[None]:
+        """거래 조회부터 저장이 끝날 때까지 같은 잠금 파일을 사용한다."""
+        lock_path = self.store.path.with_suffix(".lock")
+        try:
+            with file_lock(lock_path):
+                yield
+        except LockConflictError as error:
+            raise StorageError(str(error)) from error
+
     def add(self, transaction: Transaction) -> None:
         """날짜 내림차순을 유지하면서 거래를 저장한다."""
-        if self.get(transaction.id) is not None:
-            raise StorageError(
-                f"이미 존재하는 거래 ID: {transaction.id}"
-            )
+        with self._write_lock():
+            if self.get(transaction.id) is not None:
+                raise StorageError(
+                    f"이미 존재하는 거래 ID: {transaction.id}"
+                )
 
-        def records() -> Iterator[dict[str, Any]]:
-            inserted = False
+            def records() -> Iterator[dict[str, Any]]:
+                inserted = False
 
-            for current in self.iter_transactions():
-                if not inserted and transaction.date >= current.date:
+                for current in self.iter_transactions():
+                    if not inserted and transaction.date >= current.date:
+                        yield transaction.to_dict()
+                        inserted = True
+
+                    yield current.to_dict()
+
+                if not inserted:
                     yield transaction.to_dict()
-                    inserted = True
 
-                yield current.to_dict()
+            self.store.write_all(records())
 
-            if not inserted:
-                yield transaction.to_dict()
+    def _backup_before_change(self) -> None:
+        """거래 잠금을 유지한 채 변경 전 ZIP을 만들고 복구 가능한지 검사한다."""
+        data_dir = self.store.path.parent
+        if data_dir.resolve() == Path("data").resolve():
+            backup_dir = Path("backups") / "auto"
+        else:
+            backup_dir = data_dir / "backups" / "auto"
 
-        self.store.write_all(records())
+        manager = BackupManager(data_dir=data_dir, backup_dir=backup_dir)
+        try:
+            result = manager.create_backup()
+            manager.verify_backup(result.file_path)
+        except Exception as error:
+            raise StorageError(
+                "자동 백업 생성 또는 검증 실패로 거래 변경을 중단했습니다. "
+                f"원인: {error} (백업 폴더: {backup_dir})"
+            ) from error
 
     def update(self, transaction: Transaction) -> bool:
         """거래를 수정하고 날짜순을 유지한다."""
-        if self.get(transaction.id) is None:
-            return False
+        with self._write_lock():
+            if self.get(transaction.id) is None:
+                return False
 
-        def records() -> Iterator[dict[str, Any]]:
-            inserted = False
+            self._backup_before_change()
 
-            for current in self.iter_transactions():
-                if current.id == transaction.id:
-                    continue
+            def records() -> Iterator[dict[str, Any]]:
+                inserted = False
 
-                if not inserted and transaction.date >= current.date:
+                for current in self.iter_transactions():
+                    if current.id == transaction.id:
+                        continue
+
+                    if not inserted and transaction.date >= current.date:
+                        yield transaction.to_dict()
+                        inserted = True
+
+                    yield current.to_dict()
+
+                if not inserted:
                     yield transaction.to_dict()
-                    inserted = True
 
-                yield current.to_dict()
-
-            if not inserted:
-                yield transaction.to_dict()
-
-        self.store.write_all(records())
-        return True
+            self.store.write_all(records())
+            return True
 
     def delete(self, transaction_id: str) -> bool:
         """ID에 해당하는 거래를 삭제한다."""
-        if self.get(transaction_id) is None:
-            return False
+        with self._write_lock():
+            if self.get(transaction_id) is None:
+                return False
 
-        def records() -> Iterator[dict[str, Any]]:
-            for transaction in self.iter_transactions():
-                if transaction.id != transaction_id:
-                    yield transaction.to_dict()
+            self._backup_before_change()
 
-        self.store.write_all(records())
-        return True
+            def records() -> Iterator[dict[str, Any]]:
+                for transaction in self.iter_transactions():
+                    if transaction.id != transaction_id:
+                        yield transaction.to_dict()
+
+            self.store.write_all(records())
+            return True
 
 
 def initialize_data(data_dir: Path) -> None:

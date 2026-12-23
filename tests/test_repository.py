@@ -207,11 +207,15 @@ class TestRepository(unittest.TestCase):
 
         transaction.amount = 99999
 
-        with patch(
-            "budget_app.repository.os.replace",
-            side_effect=OSError("테스트 저장 실패"),
-        ):
-            with self.assertRaises(OSError):
+        from os import replace as real_replace
+
+        def replace_for_test(src, dst, *args, **kwargs):
+            if dst == path:
+                raise OSError("테스트 저장 실패")
+            return real_replace(src, dst, *args, **kwargs)
+
+        with patch("budget_app.repository.os.replace", side_effect=replace_for_test):
+            with self.assertRaisesRegex(OSError, "테스트 저장 실패"):
                 self.repo.update(transaction)
 
         self.assertEqual(
