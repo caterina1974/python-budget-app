@@ -273,7 +273,7 @@ python -m budget_app summary -month 2026-12
 ### 6.9 CSV 가져오기
 
 ```powershell
-python -m budget_app import -file examples/sample_import.csv
+python -m budget_app import --from examples/sample_import.csv
 ```
 
 CSV 헤더 형식:
@@ -285,6 +285,11 @@ date,type,category,amount,memo,tags
 ```
 
 UTF-8 및 UTF-8 BOM 입력을 지원합니다.
+
+가져올 CSV의 경로는 `--from`으로 지정합니다.
+기존 `-file`과 `--file`도 지원합니다.
+
+![CSV 가져오기 5건 성공](docs/screenshots/31_CSV_가져오기_from옵션_검증.png)
 
 정상 행은 저장하고 잘못된 행은 오류 이유와 함께 보고합니다.
 
@@ -316,11 +321,34 @@ python -m budget_app -data-dir demo_data import -file examples/sample_invalid.cs
 ### 6.10 CSV 내보내기
 
 ```powershell
-python -m budget_app export -month 2026-12 -file exports/december.csv
-python -m budget_app export -from 2026-12-01 -to 2026-12-31 -file exports/range.csv
+python -m budget_app export --out exports/december.csv --month 2026-12
+python -m budget_app export --out exports/range.csv --from 2026-12-01 --to 2026-12-31
 ```
 
 월별 또는 날짜 범위로 거래를 내보냅니다.
+
+저장 경로는 `--out`으로 지정합니다.
+기존 `-file`과 `--file`도 지원합니다.
+
+내보내기에서 `--from`과 `--to`는 조회 시작일과 종료일입니다.
+
+![2026년 12월 CSV 내보내기 5건 성공](docs/screenshots/32_CSV_내보내기_out옵션_검증.png)
+
+**CSV 가져오기 및 내보내기 데이터 일치 검증**
+
+임시 데이터 폴더에 예제 거래 5건을 가져온 뒤 2026년 12월 내역을 다시 내보냈습니다.
+
+원본과 결과의 날짜, 타입, 카테고리, 금액, 메모, 태그를 행 순서와 관계없이 비교했습니다.
+
+| 검증 항목 | 결과 |
+|---|---|
+| 원본 거래 건수 | 5건 |
+| 내보낸 거래 건수 | 5건 |
+| 비교 항목 | 6개 |
+| 불일치 건수 | 0건 |
+| 데이터 일치 검증 | PASS |
+
+![CSV 6개 항목 비교 결과 불일치 0건](docs/screenshots/33_CSV_과제규격_데이터일치검증.png)
 
 거래가 없는 경우에도 CSV 헤더를 저장합니다.
 
@@ -509,6 +537,7 @@ python-budget-app/
 │   ├── models.py
 │   ├── validators.py
 │   ├── repository.py
+│   ├── locking.py
 │   ├── services.py
 │   ├── decorators.py
 │   ├── formatters.py
@@ -529,11 +558,12 @@ python-budget-app/
 
 | 모듈 | 역할 |
 |---|---|
-| __main__.py | 프로그램 진입점 |
+| `__main__.py` | 프로그램 진입점 |
 | cli.py | argparse 명령어 및 사용자 입력 |
 | models.py | dataclass 기반 데이터 모델 |
 | validators.py | 입력값 유효성 검증 |
 | repository.py | JSONL 저장 및 조회 |
+| locking.py | 거래 추가·수정·삭제 시 잠금 파일 생성, 충돌 감지 및 잠금 해제 |
 | services.py | 거래 및 예산 비즈니스 로직 |
 | decorators.py | 예외 처리 및 실행 로그 |
 | formatters.py | 테이블 및 월별 요약 출력 |
@@ -920,17 +950,23 @@ Ubuntu 환경에서 push, pull request 및 수동 실행 시 테스트를 수행
 
 CLI 개선 당시 195개에 자동 백업 테스트 6개를 추가해 로컬에서 총 201개가 통과했습니다.
 
-최신 GitHub Actions 실행 #22에서도 모든 테스트 작업이 성공했습니다.
+**[GitHub Actions 실행 #22](https://github.com/caterina1974/python-budget-app/actions/runs/51052795944) 검증 기록**
 
 - 커밋: 5c03c52
 - 브랜치: main
 - 실행 시간: 38초
 - 테스트 작업: 3개 모두 성공
 
-![최종 GitHub Actions 성공](docs/screenshots/26-1_GitHub_Actions_최종성공.png)
+![GitHub Actions 22번 실행 성공](docs/screenshots/26-1_GitHub_Actions_최종성공.png)
 
 
-[최신 GitHub Actions 실행 기록](https://github.com/caterina1974/python-budget-app/actions)
+**[GitHub Actions 실행 #26](https://github.com/caterina1974/python-budget-app/actions/runs/51232385195) 검증 기록**
+
+- 커밋 `ebbaa99` (main 브랜치)
+- Python 3.10, 3.11, 3.12 테스트 작업 모두 성공
+- 전체 실행 시간 34초
+
+[최신 GitHub Actions 실행 목록](https://github.com/caterina1974/python-budget-app/actions)
 
 ## 12. Git 및 GitHub 활용
 
@@ -1028,7 +1064,7 @@ SHA-256 체크섬은 파일의 무결성 확인에 사용하며 암호화나 사
 |---|---|
 | JSONL 파일 기반 순차 검색 | SQLite 및 인덱스 적용 |
 | 거래 수정 시 파일 재작성 | 데이터베이스 활용 |
-| 동시 실행 시 충돌 가능성 | 파일 잠금 또는 DB 트랜잭션 |
+| 거래 추가·수정·삭제에는 파일 잠금을 적용했지만 외부 편집기의 직접 수정은 막을 수 없음 | 앱을 통한 변경으로 편집 경로를 통일하고 다중 사용자 환경에서는 SQLite 트랜잭션 도입 |
 | 여러 파일 복구의 완전한 원자성 미보장 | 트랜잭션 기반 복구 |
 | 강제 종료 시 복구 보장 제한 | 복구 저널 도입 |
 | 백업 암호화 및 인증 미지원 | 암호화 및 서명 검증 |
@@ -1157,6 +1193,9 @@ Python 표준 라이브러리만으로 거래 관리, 검색, 월별 분석, 예
 | 92 | [28_동시수정_충돌방지_데이터보존](docs/screenshots/28_동시수정_충돌방지_데이터보존.png) |
 | 93 | [29_거래수정삭제_자동백업_전용자동테스트](docs/screenshots/29_거래수정삭제_자동백업_전용자동테스트.png) |
 | 94 | [30_데이터안전성_전체자동테스트_201개](docs/screenshots/30_데이터안전성_전체자동테스트_201개.png) |
+| 95 | [31_CSV_가져오기_from옵션_검증](docs/screenshots/31_CSV_가져오기_from옵션_검증.png) |
+| 96 | [32_CSV_내보내기_out옵션_검증](docs/screenshots/32_CSV_내보내기_out옵션_검증.png) |
+| 97 | [33_CSV_과제규격_데이터일치검증](docs/screenshots/33_CSV_과제규격_데이터일치검증.png) |
 
 ## GitHub 저장소
 
